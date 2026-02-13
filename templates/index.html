@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Industrial Defect Detection Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏭 Industrial Defect Detection System</h1>
+            <p>Attention-Driven Active Learning with Vision Transformers</p>
+        </header>
+
+        <!-- System Stats -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <h3>Total Images</h3>
+                <p id="total-images" class="stat-value">0</p>
+            </div>
+            <div class="stat-card defect">
+                <h3>Defect Images</h3>
+                <p id="defect-images" class="stat-value">0</p>
+            </div>
+            <div class="stat-card normal">
+                <h3>Normal Images</h3>
+                <p id="normal-images" class="stat-value">0</p>
+            </div>
+            <div class="stat-card unlabeled">
+                <h3>Unlabeled Images</h3>
+                <p id="unlabeled-images" class="stat-value">0</p>
+            </div>
+        </section>
+
+        <!-- Model Performance -->
+        <section class="performance-section">
+            <h2>📊 Model Performance</h2>
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <span class="metric-label">Accuracy</span>
+                    <span id="model-accuracy" class="metric-value">0.00%</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Training Samples</span>
+                    <span id="training-samples" class="metric-value">0</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">AL Iteration</span>
+                    <span id="al-iteration" class="metric-value">0</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Uncertain Samples</span>
+                    <span id="uncertain-samples" class="metric-value">0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Inference Simulation -->
+        <section class="inference-section">
+            <h2>🔍 Inference Simulator</h2>
+            <div class="inference-controls">
+                <button id="simulate-defect" class="btn btn-defect">Simulate DEFECT</button>
+                <button id="simulate-normal" class="btn btn-normal">Simulate NORMAL</button>
+            </div>
+            <div id="inference-result" class="inference-result"></div>
+        </section>
+
+        <!-- Dataset Info -->
+        <section class="dataset-section">
+            <h2>📁 Dataset Information</h2>
+            <div class="dataset-info">
+                <p><strong>Labeled:</strong> <span id="labeled-count">0</span></p>
+                <p><strong>Unlabeled:</strong> <span id="unlabeled-count">0</span></p>
+                <p><strong>Defect Ratio:</strong> <span id="defect-ratio">0.00%</span></p>
+            </div>
+            <div class="instructions">
+                <h3>📝 Setup Instructions:</h3>
+                <ol>
+                    <li>Add images to <code>dataset/defect/</code> folder</li>
+                    <li>Add images to <code>dataset/normal/</code> folder</li>
+                    <li>Add images to <code>dataset/unlabeled/</code> folder</li>
+                    <li>Run <code>python train.py</code> to train the model</li>
+                    <li>Use active learning to select uncertain samples</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer>
+            <p>Vision Transformer + Attention-Driven Active Learning | SRM Trichy 2026</p>
+        </footer>
+    </div>
+
+    <script>
+        // Auto-refresh stats every 5 seconds
+        function updateStats() {
+            fetch('/api/stats')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('total-images').textContent = data.total_images;
+                    document.getElementById('defect-images').textContent = data.defect_images;
+                    document.getElementById('normal-images').textContent = data.normal_images;
+                    document.getElementById('unlabeled-images').textContent = data.unlabeled_images;
+                    document.getElementById('model-accuracy').textContent = 
+                        (data.model_accuracy * 100).toFixed(2) + '%';
+                    document.getElementById('al-iteration').textContent = data.active_learning_iteration;
+                    document.getElementById('uncertain-samples').textContent = data.uncertain_samples;
+                });
+
+            fetch('/api/dataset/info')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('labeled-count').textContent = data.labeled_count;
+                    document.getElementById('unlabeled-count').textContent = data.unlabeled_count;
+                    document.getElementById('defect-ratio').textContent = 
+                        (data.defect_ratio * 100).toFixed(2) + '%';
+                });
+
+            fetch('/api/model/performance')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('training-samples').textContent = data.training_samples;
+                });
+        }
+
+        // Simulate inference
+        document.getElementById('simulate-defect').addEventListener('click', () => {
+            simulateInference(true);
+        });
+
+        document.getElementById('simulate-normal').addEventListener('click', () => {
+            simulateInference(false);
+        });
+
+        function simulateInference(isDefect) {
+            fetch('/api/inference/simulate', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({simulate_defect: isDefect})
+            })
+            .then(response => response.json())
+            .then(data => {
+                const resultDiv = document.getElementById('inference-result');
+                const status = data.prediction === 'DEFECT' ? 'defect' : 'normal';
+                
+                resultDiv.innerHTML = `
+                    <div class="result ${status}">
+                        <h3>Prediction: ${data.prediction}</h3>
+                        <p>Confidence: ${(data.confidence * 100).toFixed(2)}%</p>
+                        <p>Servo Action: ${data.servo_action}</p>
+                    </div>
+                `;
+            });
+        }
+
+        // Initial load and periodic updates
+        updateStats();
+        setInterval(updateStats, 5000);
+    </script>
+</body>
+</html>
